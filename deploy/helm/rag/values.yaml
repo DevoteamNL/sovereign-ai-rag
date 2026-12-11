@@ -181,6 +181,10 @@ configure-pipeline:
   aws-compatible-storage:
     enabled: true
     fullnameOverride: aws-compatible-storage
+    s3:
+      # Generated once at deploy time by templates/s3-credentials-secret.yaml.
+      # The Argo CD Application must ignore /data on this Secret (see gitops repo).
+      existingSecret: aws-compatible-storage-credentials
     auth:
       enabled: false
     route:
