@@ -17,6 +17,7 @@ llm-service:
   secret:
     hf_token: ""
     enabled: true
+  # device: cpu  # set when deploying llama-3-2-1b-instruct-cpu (or use DEVICE=cpu with make install)
 
 # Global model configuration
 global:
@@ -35,6 +36,33 @@ global:
         - key: "nvidia.com/gpu"
           operator: Exists
           effect: NoSchedule
+
+    # CPU variant — same Hugging Face model, separate deployment key to avoid GPU conflict.
+    # Enable this entry (and set llm-service.device: cpu) for CPU-only clusters.
+    # For Agent-based chat on CPU, tool-calling args are required. Direct mode in the UI
+    # avoids tool calling if you see JSON parsing errors from vLLM.
+    # Deploy: make install NAMESPACE=llama-stack-rag LLM=llama-3-2-1b-instruct-cpu DEVICE=cpu
+    llama-3-2-1b-instruct-cpu:
+      id: meta-llama/Llama-3.2-1B-Instruct
+      enabled: false
+      device: cpu
+      resources:
+        limits:
+          cpu: "6"
+          memory: 12Gi
+        requests:
+          cpu: "2"
+          memory: 6Gi
+      args:
+        - --enable-auto-tool-choice
+        - --chat-template
+        - /chat-templates/tool_chat_template_llama3.2_json.jinja
+        - --tool-call-parser
+        - llama3_json
+        - --max-model-len
+        - "8192"
+        - --max-num-seqs
+        - "4"
 
     llama-3-1-8b-instruct:
       id: meta-llama/Llama-3.1-8B-Instruct
@@ -141,6 +169,17 @@ global:
     #     operator: Exists
     #     effect: NoSchedule
 
+    # Example Xeon configurations:
+    # llama-3-2-3b-instruct:
+    #   id: meta-llama/Llama-3.2-3B-Instruct
+    #   enabled: true
+    #   device: "xeon"
+    #   args:
+    #   - --max-model-len
+    #   - "14336"
+    #   - --max-num-seqs
+    #   - "32"
+    
   # MCP servers configuration
   mcp-servers: {}
 
@@ -154,21 +193,26 @@ pgvector:
     port: "5432"
 
 configure-pipeline:
-  minio:
-    secret:
-      user: minio_rag_user
-      password: minio_rag_password
-      host: minio
-      port: "9000"
-    
-      # Upload sample files to the minio bucket 
+  aws-compatible-storage:
+    enabled: true
+    fullnameOverride: aws-compatible-storage
+    auth:
+      enabled: false
+    route:
+      enabled: false
+
+    # Upload sample documents to s3 compatible storage.
     sampleFileUpload:
       enabled: true
       bucket: documents
-      urls: 
+      urls:
         - https://raw.githubusercontent.com/rh-ai-quickstart/RAG/refs/heads/main/notebooks/zippity-zoo/Zippity_Zoo_Grand_Invention.pdf
         - https://raw.githubusercontent.com/rh-ai-quickstart/RAG/refs/heads/main/notebooks/zippity-zoo/Zippity_Zoo_and_the_Town_of_Tumble_Town.pdf
         - https://raw.githubusercontent.com/rh-ai-quickstart/RAG/refs/heads/main/notebooks/zippity-zoo/Zippity_Zoo_and_the_Town_of_Whispering_Willows.pdf
+  notebook:
+    s3:
+      bucketName: documents
+      region: us-east-1
 
 # Llama Stack Configuration
 llama-stack:
