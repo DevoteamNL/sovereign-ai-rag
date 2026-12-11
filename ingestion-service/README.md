@@ -64,20 +64,22 @@ hr-pipeline:
     # token: ""  # Optional for private repos
 ```
 
-#### S3/MinIO Source
+#### S3-compatible Source
+
+Use the endpoint and credentials for your S3-compatible storage.
 
 ```yaml
-minio-pipeline:
+s3-pipeline:
   enabled: true
-  name: "minio-vector-db"
+  name: "s3-vector-db"
   version: "1.0"
-  vector_store_name: "minio-vector-db-v1-0"
+  vector_store_name: "s3-vector-db-v1-0"
   source: S3
   config:
-    endpoint: "http://minio:9000"
+    endpoint: "http://aws-compatible-storage:7480"
     bucket: "documents"
-    access_key: "minio_rag_user"
-    secret_key: "minio_rag_password"
+    access_key: "s4admin"
+    secret_key: "s4secret"
     # prefix: "folder/"  # Optional
 ```
 
@@ -231,6 +233,47 @@ podman-compose up -d
 - Process fewer documents per pipeline
 - Use smaller embedding models
 
+### Agent Mode Fails to Return Result
+
+**Issue**: Response never returned from LLM in CPU mode.
+
+**Solution:**
+- Copy the following yaml from rag-values.yaml.example and place in 
+  rag-value.yaml file.
+- Increase resources for CPU
+- Set LLM Flags for CPU mode
+
+```yaml
+llm-service:
+  device: cpu
+  secret:
+    hf_token: ""
+    enabled: true
+  models:
+    llama-3-2-1b-instruct:
+      enabled: true
+      device: cpu
+      # increase resources start
+      resources:
+        limits:
+          cpu: "6"
+          memory: 12Gi
+        requests:
+          cpu: "2"
+          memory: 6Gi
+      # increase resources end
+      args: # Copy from here down.
+        - --enable-auto-tool-choice
+        - --chat-template
+        - /chat-templates/tool_chat_template_llama3.2_json.jinja
+        - --tool-call-parser
+        - llama3_json
+        - --max-model-len
+        - "8192"
+        - --max-num-seqs
+        - "4"
+```
+
 ## Advanced Configuration
 
 ### Custom Embedding Model
@@ -357,13 +400,13 @@ Never commit tokens or credentials. Use environment variables:
 ```yaml
 config:
   token: "${GITHUB_TOKEN}"
-  secret_key: "${MINIO_SECRET_KEY}"
+  secret_key: "${AWS_SECRET_ACCESS_KEY}"
 ```
 
 Set in shell before running:
 ```bash
 export GITHUB_TOKEN="ghp_xxx"
-export MINIO_SECRET_KEY="xxx"
+export AWS_SECRET_ACCESS_KEY="xxx"
 podman-compose up
 ```
 
